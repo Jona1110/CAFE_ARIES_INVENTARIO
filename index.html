@@ -36,6 +36,9 @@
       <button class="subpanel-tab" data-target="tab-productos" onclick="cambiarTabInventario('tab-productos', this)">
         <i class="ri-book-open-line"></i> <span>Bebidas, Postres y Recetas</span>
       </button>
+      <button class="subpanel-tab" data-target="tab-modificadores" onclick="cambiarTabInventario('tab-modificadores', this)">
+        <i class="ri-equalizer-line"></i> <span>Modificadores</span>
+      </button>
     </nav>
 
     <div class="topbar-actions">
@@ -259,6 +262,133 @@
 
           <div id="lista-productos-inv" class="prod-inv-cards">
             <!-- Renderizado dinámico -->
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- =========================================================
+         SECCIÓN 3: MODIFICADORES (LECHES, CAFÉ, ENDULZANTE, EXTRAS)
+    ========================================================== -->
+    <div id="tab-modificadores" class="subpanel-view">
+      <div class="inv-grid-layout">
+        
+        <!-- FORMULARIO ALTA / EDICIÓN DE MODIFICADOR -->
+        <section class="finance-form-card" id="card-form-modificador">
+          <div class="card-title-row">
+            <h3 id="titulo-form-mod"><i class="ri-equalizer-line"></i> Nuevo Modificador</h3>
+            <span class="badge-sheets">Pestaña: Modificadores</span>
+          </div>
+          <p class="card-desc">Configura opciones personalizables para las bebidas en el POS (tipos de leche, descafeinado, endulzante o extras).</p>
+
+          <form id="form-modificador">
+            <input type="hidden" id="mod-id">
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Grupo</label>
+                <input type="text" id="mod-grupo" list="lista-grupos-mod" required placeholder="Ej. Tipo de Leche">
+                <datalist id="lista-grupos-mod">
+                  <option value="Tipo de Leche">
+                  <option value="Tipo de Café">
+                  <option value="Endulzante">
+                  <option value="Extras">
+                </datalist>
+              </div>
+              <div class="form-group">
+                <label>Nombre de la Opción</label>
+                <input type="text" id="mod-nombre" required placeholder="Ej. Deslactosada, Avena, Shot extra...">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Insumo a Descontar (Opcional)</label>
+              <select id="mod-insumo">
+                <option value="">-- Ninguno (sin descuento de stock) --</option>
+              </select>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Cantidad a Descontar</label>
+                <input type="number" id="mod-cantidad" step="0.01" min="0" inputmode="decimal" placeholder="0" value="0">
+              </div>
+              <div class="form-group">
+                <label>Precio Extra ($ MXN)</label>
+                <input type="number" id="mod-precio" step="0.50" min="0" inputmode="decimal" placeholder="0.00" value="0">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Categorías donde aplica</label>
+              <div class="mod-cats-checks">
+                <label class="mod-cat-pill">
+                  <input type="checkbox" class="mod-cat-check" value="Calientes" checked> Calientes
+                </label>
+                <label class="mod-cat-pill">
+                  <input type="checkbox" class="mod-cat-check" value="Frías" checked> Frías
+                </label>
+                <label class="mod-cat-pill">
+                  <input type="checkbox" class="mod-cat-check" value="Especialidades" checked> Especialidades
+                </label>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Tipo de Selección</label>
+                <select id="mod-tipo" required>
+                  <option value="UNICO">Único (Elegir 1 del grupo)</option>
+                  <option value="MULTIPLE">Múltiple (Varias opciones)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Estado en POS</label>
+                <select id="mod-activo" required>
+                  <option value="SI">Activo (Visible en POS)</option>
+                  <option value="NO">Inactivo (Oculto)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-actions-row">
+              <button type="submit" class="btn-primary btn-full" id="btn-guardar-mod">
+                <i class="ri-save-3-line"></i> Guardar Modificador
+              </button>
+              <button type="button" class="btn-outline hidden" id="btn-cancelar-mod" onclick="resetFormModificador()">
+                Cancelar Edición
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- TABLA DE MODIFICADORES REGISTRADOS -->
+        <section class="finance-history-card">
+          <div class="table-toolbar">
+            <div class="search-box" style="flex:1; min-width: 180px;">
+              <i class="ri-search-line"></i>
+              <input type="text" id="buscar-mod" placeholder="Buscar modificador o grupo...">
+            </div>
+            <select id="filtro-grupo-mod" class="select-compact">
+              <option value="Todos">Todos los grupos</option>
+            </select>
+          </div>
+
+          <div class="table-responsive" style="max-height: 540px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Opción / Grupo</th>
+                  <th>Insumo Asociado</th>
+                  <th>Extra</th>
+                  <th>Tipo / Cat.</th>
+                  <th>Estado</th>
+                  <th style="text-align:right;">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="tabla-modificadores"></tbody>
+            </table>
           </div>
         </section>
 
