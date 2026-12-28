@@ -1,5 +1,5 @@
 /**
- * CAFETERÍA ARIES - PANEL DE INVENTARIO, INSUMOS Y RECETAS
+ * CAFETERÍA ARIES - PANEL DE INVENTARIO, INSUMOS, RECETAS Y MODIFICADORES
  * Precarga inmediata en caché (localStorage) + Auto-refresco con Google Sheets
  * Desarrollado por DIGITALITY
  */
@@ -10,10 +10,13 @@ const INTERVALO_AUTO_REFRESH_INV_MS = 30000; // Auto-refresco cada 30 segundos
 let invState = {
   insumos: [],
   productos: [],
+  modificadores: [],
   busquedaInsumo: '',
   soloBajos: false,
   busquedaProd: '',
-  catProd: 'Todas'
+  catProd: 'Todas',
+  busquedaMod: '',
+  grupoMod: 'Todos'
 };
 
 let timerAutoRefreshInv = null;
@@ -26,6 +29,7 @@ let sincronizandoInv = false;
   try {
     invState.insumos = JSON.parse(localStorage.getItem('aries_insumos') || '[]');
     invState.productos = JSON.parse(localStorage.getItem('aries_productos') || '[]');
+    invState.modificadores = JSON.parse(localStorage.getItem('aries_modificadores') || '[]');
   } catch (e) {
     console.warn('No se pudo leer caché inicial de inventario:', e);
   }
@@ -62,7 +66,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   iniciarAutoRefreshInventario();
 
   window.addEventListener('storage', (e) => {
-    if (['aries_insumos', 'aries_productos'].includes(e.key)) {
+    if (['aries_insumos', 'aries_productos', 'aries_modificadores'].includes(e.key)) {
       cargarLocalInventario();
       actualizarTodoInventario();
     }
@@ -136,6 +140,19 @@ function procesarYGuardarDatosInventario(data) {
     };
   });
 
+  invState.modificadores = (data.modificadores || []).map(m => ({
+    ...m,
+    id: String(m.id || ''),
+    grupo: String(m.grupo || 'Opciones'),
+    nombre: String(m.nombre || ''),
+    idInsumo: String(m.idInsumo || ''),
+    cantidad: parseFloat(m.cantidad) || 0,
+    precioExtra: parseFloat(m.precioExtra) || 0,
+    categorias: String(m.categorias || 'Calientes,Frías,Especialidades'),
+    tipo: String(m.tipo || 'UNICO').toUpperCase() === 'MULTIPLE' ? 'MULTIPLE' : 'UNICO',
+    activo: !(m.activo === false || String(m.activo).toUpperCase() === 'NO')
+  }));
+
   guardarLocalInventario();
 }
 
@@ -143,6 +160,7 @@ function cargarLocalInventario() {
   try {
     invState.insumos = JSON.parse(localStorage.getItem('aries_insumos') || '[]');
     invState.productos = JSON.parse(localStorage.getItem('aries_productos') || '[]');
+    invState.modificadores = JSON.parse(localStorage.getItem('aries_modificadores') || '[]');
   } catch (e) {}
 }
 
@@ -178,6 +196,7 @@ async function cargarDatosInventario(silencioso = false) {
 function guardarLocalInventario() {
   localStorage.setItem('aries_insumos', JSON.stringify(invState.insumos));
   localStorage.setItem('aries_productos', JSON.stringify(invState.productos));
+  localStorage.setItem('aries_modificadores', JSON.stringify(invState.modificadores));
 }
 
 function actualizarTodoInventario() {
@@ -185,6 +204,9 @@ function actualizarTodoInventario() {
   verificarAlertasInventario();
   renderizarTablaInsumos();
   renderizarListaProductos();
+  poblarSelectInsumosModificador();
+  poblarFiltroGruposModificador();
+  renderizarTablaModificadores();
 
   const contReceta = document.getElementById('lista-ingredientes-receta');
   if (contReceta && contReceta.children.length === 0 && !document.getElementById('prod-id').value) {
@@ -249,6 +271,16 @@ function configurarEventosInventario() {
   document.getElementById('filtro-cat-inv').addEventListener('change', (e) => {
     invState.catProd = e.target.value;
     renderizarListaProductos();
+  });
+
+  document.getElementById('buscar-mod')?.addEventListener('input', (e) => {
+    invState.busquedaMod = e.target.value.toLowerCase();
+    renderizarTablaModificadores();
+  });
+
+  document.getElementById('filtro-grupo-mod')?.addEventListener('change', (e) => {
+    invState.grupoMod = e.target.value;
+    renderizarTablaModificadores();
   });
 
   document.getElementById('form-insumo').addEventListener('submit', async (e) => {
@@ -346,6 +378,46 @@ function configurarEventosInventario() {
     mostrarToast(idEdit ? 'Producto actualizado en Sheets' : 'Producto guardado en menú', 'success');
 
     await enviarASheets('guardarProducto', payload);
+  });
+
+  document.getElementById('form-modificador')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const idEdit = document.getElementById('mod-id').value;
+    const catsSeleccionadas = Array.from(document.querySelectorAll('.mod-cat-check:checked')).map(c => c.value);
+
+    if (catsSeleccionadas.length === 0) {
+      mostrarToast('Selecciona al menos una categoría donde aplica este modificador.', 'warning');
+      return;
+    }
+
+    const payload = {
+      id: idEdit || 'MOD-' + Date.now(),
+      grupo: document.getElementById('mod-grupo').value.trim(),
+      nombre: document.getElementById('mod-nombre').value.trim(),
+      idInsumo: document.getElementById('mod-insumo').value,
+      cantidad: parseFloat(document.getElementById('mod-cantidad').value) || 0,
+      precioExtra: parseFloat(document.getElementById('mod-precio').value) || 0,
+      categorias: catsSeleccionadas.join(','),
+      tipo: document.getElementById('mod-tipo').value,
+      activo: document.getElementById('mod-activo').value === 'SI'
+    };
+
+    if (idEdit) {
+      const idx = invState.modificadores.findIndex(m => m.id === idEdit);
+      if (idx !== -1) invState.modificadores[idx] = payload;
+    } else {
+      invState.modificadores.push(payload);
+    }
+
+    guardarLocalInventario();
+    resetFormModificador();
+    actualizarTodoInventario();
+    mostrarToast(idEdit ? 'Modificador actualizado en Sheets' : 'Modificador guardado', 'success');
+
+    await enviarASheets('guardarModificador', {
+      ...payload,
+      activo: payload.activo ? 'SI' : 'NO'
+    });
   });
 }
 
@@ -615,6 +687,152 @@ async function eliminarProducto(id) {
   mostrarToast('Producto eliminado del menú', 'warning');
 
   await enviarASheets('eliminarProducto', { id });
+}
+
+// =========================================================
+// CRUD MODIFICADORES (LECHES, CAFÉ, ENDULZANTE, EXTRAS)
+// =========================================================
+function poblarSelectInsumosModificador() {
+  const sel = document.getElementById('mod-insumo');
+  if (!sel) return;
+  const valorActual = sel.value;
+  sel.innerHTML = `<option value="">-- Ninguno (sin descuento de stock) --</option>` +
+    invState.insumos.map(ins =>
+      `<option value="${ins.id}">${ins.nombre} (${ins.stock} ${ins.unidad})</option>`
+    ).join('');
+  sel.value = valorActual;
+}
+
+function poblarFiltroGruposModificador() {
+  const sel = document.getElementById('filtro-grupo-mod');
+  if (!sel) return;
+  const gruposUnicos = [...new Set(invState.modificadores.map(m => m.grupo).filter(Boolean))];
+  const valorActual = sel.value;
+  sel.innerHTML = `<option value="Todos">Todos los grupos</option>` +
+    gruposUnicos.map(g => `<option value="${g}">${g}</option>`).join('');
+  sel.value = gruposUnicos.includes(valorActual) ? valorActual : 'Todos';
+  invState.grupoMod = sel.value;
+}
+
+function renderizarTablaModificadores() {
+  const tbody = document.getElementById('tabla-modificadores');
+  if (!tbody) return;
+
+  const filtrados = invState.modificadores.filter(m => {
+    const coincideGrupo = invState.grupoMod === 'Todos' || m.grupo === invState.grupoMod;
+    const texto = `${m.nombre} ${m.grupo} ${m.id}`.toLowerCase();
+    const coincideBusq = texto.includes(invState.busquedaMod);
+    return coincideGrupo && coincideBusq;
+  });
+
+  if (filtrados.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:1.5rem;">No hay modificadores registrados. Crea el primero desde el formulario.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtrados.map(mod => {
+    const insumoObj = invState.insumos.find(i => i.id === mod.idInsumo);
+    const insumoTxt = mod.idInsumo
+      ? (insumoObj ? `${insumoObj.nombre}<br><small style="color:var(--text-muted)">-${mod.cantidad} ${insumoObj.unidad}</small>` : `<small>${mod.idInsumo} (-${mod.cantidad})</small>`)
+      : `<small style="color:var(--text-muted)">Sin descuento</small>`;
+
+    const precioTxt = mod.precioExtra > 0 ? `<strong>+$${mod.precioExtra.toFixed(2)}</strong>` : `<small style="color:var(--text-muted)">$0.00</small>`;
+    const estadoBtn = mod.activo
+      ? `<button type="button" class="pill-tipo pill-ingreso pill-toggle-btn" onclick="toggleActivoModificador('${mod.id}')" title="Clic para desactivar">SI</button>`
+      : `<button type="button" class="pill-tipo pill-egreso pill-toggle-btn" onclick="toggleActivoModificador('${mod.id}')" title="Clic para activar">NO</button>`;
+
+    return `
+      <tr>
+        <td>
+          <strong>${mod.nombre}</strong>
+          <br><small style="color:var(--aries-crimson); font-weight:600;">${mod.grupo}</small>
+        </td>
+        <td>${insumoTxt}</td>
+        <td>${precioTxt}</td>
+        <td>
+          <span class="badge-tipo-mod">${mod.tipo === 'MULTIPLE' ? 'Múltiple' : 'Único'}</span>
+          <br><small style="color:var(--text-muted)">${mod.categorias}</small>
+        </td>
+        <td>${estadoBtn}</td>
+        <td style="text-align:right; white-space:nowrap;">
+          <button class="btn-icon-action info" title="Editar modificador" onclick="editarModificador('${mod.id}')">
+            <i class="ri-pencil-line"></i>
+          </button>
+          <button class="btn-icon-action danger" title="Eliminar modificador" onclick="eliminarModificador('${mod.id}')">
+            <i class="ri-delete-bin-line"></i>
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function editarModificador(id) {
+  const mod = invState.modificadores.find(m => m.id === id);
+  if (!mod) return;
+
+  document.getElementById('mod-id').value = mod.id;
+  document.getElementById('mod-grupo').value = mod.grupo;
+  document.getElementById('mod-nombre').value = mod.nombre;
+  document.getElementById('mod-insumo').value = mod.idInsumo || '';
+  document.getElementById('mod-cantidad').value = mod.cantidad || 0;
+  document.getElementById('mod-precio').value = mod.precioExtra || 0;
+  document.getElementById('mod-tipo').value = mod.tipo || 'UNICO';
+  document.getElementById('mod-activo').value = mod.activo ? 'SI' : 'NO';
+
+  const catsArr = String(mod.categorias || '').split(',').map(c => c.trim().toLowerCase());
+  const esTodas = catsArr.includes('todas');
+  document.querySelectorAll('.mod-cat-check').forEach(chk => {
+    chk.checked = esTodas || catsArr.includes(chk.value.toLowerCase());
+  });
+
+  document.getElementById('titulo-form-mod').innerHTML = `<i class="ri-pencil-line"></i> Editando Modificador`;
+  document.getElementById('btn-guardar-mod').innerHTML = `<i class="ri-check-line"></i> Actualizar Modificador`;
+  document.getElementById('btn-cancelar-mod').classList.remove('hidden');
+
+  document.getElementById('card-form-modificador')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function resetFormModificador() {
+  document.getElementById('form-modificador')?.reset();
+  document.getElementById('mod-id').value = '';
+  document.getElementById('mod-cantidad').value = '0';
+  document.getElementById('mod-precio').value = '0';
+  document.getElementById('mod-tipo').value = 'UNICO';
+  document.getElementById('mod-activo').value = 'SI';
+  document.querySelectorAll('.mod-cat-check').forEach(chk => { chk.checked = true; });
+
+  document.getElementById('titulo-form-mod').innerHTML = `<i class="ri-equalizer-line"></i> Nuevo Modificador`;
+  document.getElementById('btn-guardar-mod').innerHTML = `<i class="ri-save-3-line"></i> Guardar Modificador`;
+  document.getElementById('btn-cancelar-mod').classList.add('hidden');
+}
+
+async function toggleActivoModificador(id) {
+  const mod = invState.modificadores.find(m => m.id === id);
+  if (!mod) return;
+
+  mod.activo = !mod.activo;
+  guardarLocalInventario();
+  renderizarTablaModificadores();
+  mostrarToast(`"${mod.nombre}" marcado como ${mod.activo ? 'ACTIVO' : 'INACTIVO'}`, mod.activo ? 'success' : 'warning');
+
+  await enviarASheets('guardarModificador', {
+    ...mod,
+    activo: mod.activo ? 'SI' : 'NO'
+  });
+}
+
+async function eliminarModificador(id) {
+  const mod = invState.modificadores.find(m => m.id === id);
+  if (!mod) return;
+  if (!confirm(`¿Eliminar el modificador "${mod.nombre}" (${mod.grupo}) de Google Sheets?`)) return;
+
+  invState.modificadores = invState.modificadores.filter(m => m.id !== id);
+  guardarLocalInventario();
+  actualizarTodoInventario();
+  mostrarToast('Modificador eliminado', 'warning');
+
+  await enviarASheets('eliminarModificador', { id });
 }
 
 // =========================================================
