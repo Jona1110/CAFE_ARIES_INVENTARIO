@@ -1045,3 +1045,70 @@ body {
     bottom: 1.25rem;
   }
 }
+
+/* =========================================================
+   SECCIÓN 3: MODIFICADORES (CHECKS, TOGGLE Y BADGES)
+========================================================= */
+.mod-cats-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.mod-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: var(--aries-cream);
+  border: 1px solid rgba(200, 138, 85, 0.45);
+  padding: 0.42rem 0.72rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--primary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.mod-cat-pill input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  min-height: auto;
+  accent-color: var(--aries-crimson);
+  cursor: pointer;
+}
+
+.badge-tipo-mod {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--aries-cream);
+  border: 1px solid var(--border);
+  padding: 0.14rem 0.45rem;
+  border-radius: 5px;
+  margin-bottom: 0.18rem;
+}
+
+.pill-toggle-btn {
+  border: none;
+  cursor: pointer;
+  transition: transform 0.15s ease, opacity 0.15s ease;
+}
+
+.pill-toggle-btn:hover {
+  transform: scale(1.06);
+  opacity: 0.9;
+}
+
+@media (max-width: 1120px) {
+  .topbar .inv-subnav {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .topbar .inv-subnav {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
